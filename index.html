@@ -7,6 +7,8 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9eff5" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d151d" />
     <meta name="robots" content="noindex, nofollow" />
+    <!-- ダイヤ判定が日付で変わるため、旧版がキャッシュから表示されないよう再検証させる -->
+    <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
     <link rel="icon" href="data:," />
     <title>東武バス カウントダウン</title>
     <style>
@@ -943,14 +945,32 @@
         var key = dateKey(now);
         if (key !== lastDateKey) {
           lastDateKey = key;
-          document.getElementById("todayDate").textContent =
-            now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEKDAYS[now.getDay()] + "）";
-          document.getElementById("dayTypeBadge").textContent = dayTypeLabel(dayType(now));
-          updateSpecialNote(now);
-          cardEls.forEach(function(refs){ refs.builtFor = ""; });
+          dateInput.value = key;
+          cardEls.forEach(function(refs){ refs.builtFor = ""; refs.schedFor = ""; });
         }
+        /* 日付・ダイヤ種別バッジ・年末年始の注記は毎秒、現在の日付から再計算する。
+           開きっぱなし／バックグラウンド復帰で前日の「平日ダイヤ」表示が残らないようにするため */
+        var dateText = fmtDateLong(now);
+        var dateEl = document.getElementById("todayDate");
+        if (dateEl.textContent !== dateText) dateEl.textContent = dateText;
+        var badgeText = dayTypeLabel(dayType(now));
+        var badgeEl = document.getElementById("dayTypeBadge");
+        if (badgeEl.textContent !== badgeText) badgeEl.textContent = badgeText;
+        updateSpecialNote(now);
         cardEls.forEach(function(refs){ updateCard(refs, now); });
       }
+
+      /* バックグラウンド／bfcache から復帰したら、タイマーの再開を待たず即座に再判定する */
+      function refreshOnResume(){
+        lastDateKey = "";
+        cardEls.forEach(function(refs){ refs.builtFor = ""; });
+        tick();
+      }
+      document.addEventListener("visibilitychange", function(){
+        if (!document.hidden) refreshOnResume();
+      });
+      window.addEventListener("pageshow", refreshOnResume);
+      window.addEventListener("focus", refreshOnResume);
 
       buildBoard();
       buildNav();
