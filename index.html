@@ -435,6 +435,7 @@
         <input type="date" id="dateInput" />
         <button type="button" class="today-btn" id="todayBtn" hidden>今日に戻す</button>
       </div>
+      <p class="mode-note" id="specialNote" hidden></p>
       <p class="mode-note" id="modeNote" hidden></p>
 
       <nav class="jumpnav" id="jumpNav" aria-label="バス停へのジャンプ"></nav>
@@ -463,8 +464,15 @@
       function dateKey(d){
         return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
       }
+      /* 年末年始の特例：2026年12月30日〜2027年1月3日は休日ダイヤ */
+      var SPECIAL_HOLIDAYS = {};
+      ("2026-12-30,2026-12-31,2027-01-01,2027-01-02,2027-01-03")
+        .split(",").forEach(function(d){ SPECIAL_HOLIDAYS[d] = true; });
+      function isSpecialHoliday(d){ return !!SPECIAL_HOLIDAYS[dateKey(d)]; }
+
       /* 曜日種別: "w"=平日 "s"=土曜 "h"=休日 */
       function dayType(d){
+        if (isSpecialHoliday(d)) return "h";
         if (d.getDay() === 0 || HOLIDAYS[dateKey(d)]) return "h";
         if (d.getDay() === 6) return "s";
         return "w";
@@ -828,6 +836,16 @@
       var dateInput = document.getElementById("dateInput");
       var todayBtn = document.getElementById("todayBtn");
       var modeNote = document.getElementById("modeNote");
+      var specialNote = document.getElementById("specialNote");
+
+      function updateSpecialNote(d){
+        if (isSpecialHoliday(d)) {
+          specialNote.textContent = "年末年始のため、1月3日まで休日ダイヤで運行しています。";
+          specialNote.hidden = false;
+        } else {
+          specialNote.hidden = true;
+        }
+      }
 
       function fmtDateLong(d){
         return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）";
@@ -861,6 +879,7 @@
       function applyMode(){
         var now = new Date();
         var dateMode = viewDate !== null;
+        updateSpecialNote(dateMode ? viewDate : now);
         todayBtn.hidden = !dateMode;
         modeNote.hidden = !dateMode;
         if (dateMode) {
@@ -927,6 +946,7 @@
           document.getElementById("todayDate").textContent =
             now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEKDAYS[now.getDay()] + "）";
           document.getElementById("dayTypeBadge").textContent = dayTypeLabel(dayType(now));
+          updateSpecialNote(now);
           cardEls.forEach(function(refs){ refs.builtFor = ""; });
         }
         cardEls.forEach(function(refs){ updateCard(refs, now); });
